@@ -1,0 +1,88 @@
+name: Publish PHP-FPM base image
+
+# Builds the PHP-FPM base image and pushes it to GitHub Container Registry.
+# Pull requests build and run the extension/FPM verification without pushing.
+# Weekly runs rebuild without layer cache so upstream PHP and Debian security
+# patches propagate automatically.
+on:
+    schedule:
+        - cron: '0 4 * * 1' # Mondays 04:00 UTC
+    workflow_dispatch:
+    push:
+        branches: [main]
+    pull_request:
+        branches: [main]
+
+concurrency:
+    group: publish-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+    contents: read
+    packages: write
+
+env:
+    REGISTRY: ghcr.io
+
+jobs:
+    build-and-publish:
+        runs-on: ubuntu-latest
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+
+            # Derive image name and version tags directly from the repository
+            # name and Dockerfile ARG PHP_VERSION so nothing is hardcoded.
+            - name: Resolve image metadata
+              id: meta
+              run: |
+                  set -euo pipefail
+                  image="${REGISTRY}/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')"
+                  php_version="$(sed -n 's/^ARG PHP_VERSION=//p' Dockerfile | head -n1 | tr -d '[:space:]')"
+                  if ! [[ "$php_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                      echo "Could not parse ARG PHP_VERSION from Dockerfile (got: '${php_version}')" >&2
+                      exit 1
+                  fi
+                  php_minor="${php_version%.*}"
+                  short_sha="${GITHUB_SHA::7}"
+
+                  echo "image=${image}" >> "$GITHUB_OUTPUT"
+                  echo "php_version=${php_version}" >> "$GITHUB_OUTPUT"
+                  {
+                      echo "tags<<EOF"
+                      echo "${image}:${php_version}"
+                      echo "${image}:${php_minor}"
+                      echo "${image}:${php_version}-${short_sha}"
+                      echo "${image}:latest"
+                      echo "EOF"
+                  } >> "$GITHUB_OUTPUT"
+
+            - name: Set up Buildx
+              uses: docker/setup-buildx-action@v3
+
+            - name: Log in to GitHub Container Registry
+              if: github.event_name != 'pull_request'
+              uses: docker/login-action@v3
+              with:
+                  registry: ${{ env.REGISTRY }}
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+
+            - name: Build and push
+              uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  file: ./Dockerfile
+                  target: runtime
+                  push: ${{ github.event_name != 'pull_request' }}
+                  pull: true
+                  no-cache: ${{ github.event_name == 'schedule' }}
+                  tags: ${{ steps.meta.outputs.tags }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max
+                  labels: |
+                      org.opencontainers.image.title=${{ github.event.repository.name }}
+                      org.opencontainers.image.description=PHP ${{ steps.meta.outputs.php_version }} FPM runtime base image with precompiled extensions
+                      org.opencontainers.image.revision=${{ github.sha }}
+                      org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}

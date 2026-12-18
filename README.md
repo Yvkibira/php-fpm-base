@@ -4,7 +4,7 @@ Agnostic, minimal PHP-FPM runtime base image with precompiled core and PECL exte
 
 ## What is included
 
-Built on the official `php:8.4.28-fpm` image (multi-stage build — compilers and `-dev` headers stay out of the final image):
+Built on the official `php:8.4.29-fpm` image (multi-stage build — compilers and `-dev` headers stay out of the final image):
 
 - **Core PHP extensions:** `pdo_mysql`, `mbstring`, `exif`, `pcntl`, `bcmath`, `gd` (with FreeType, JPEG, and WebP), `intl`, `zip`, `opcache`
 - **PECL extensions:** `redis`, `opentelemetry`
@@ -18,13 +18,13 @@ No application code, `php.ini` overrides, Supervisor configs, Composer, or Node.
 Pin a specific PHP version tag in your application's `Dockerfile`:
 
 ```dockerfile
-FROM ghcr.io/<owner>/<repo>:8.4.28 AS base
+FROM ghcr.io/<owner>/<repo>:8.4.29 AS base
 
 COPY docker/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
 COPY docker/supervisor/supervisord.conf /etc/supervisor/supervisord.conf
 ```
 
-Or pin an immutable commit tag (`:8.4.28-<short-sha>`) or digest for fully reproducible builds.
+Or pin an immutable commit tag (`:8.4.29-<short-sha>`) or digest for fully reproducible builds.
 
 ## Tags
 
@@ -32,9 +32,9 @@ Published automatically to GitHub Container Registry (`ghcr.io/<owner>/<repo>`):
 
 | Tag | Meaning |
 | --- | --- |
-| `8.4.28` | Matches `ARG PHP_VERSION` in `Dockerfile` (recommended for downstream `FROM`) |
+| `8.4.29` | Matches `ARG PHP_VERSION` in `Dockerfile` (recommended for downstream `FROM`) |
 | `8.4` | Floating minor PHP release |
-| `8.4.28-<sha>` | Immutable build pinned to a specific commit |
+| `8.4.29-<sha>` | Immutable build pinned to a specific commit |
 | `latest` | Latest build from `main` |
 
 ## Local build and verification
@@ -49,7 +49,7 @@ docker run --rm php-fpm-base php -m
 To test a different PHP patch version locally:
 
 ```bash
-docker build --build-arg PHP_VERSION=8.4.28 -t php-fpm-base .
+docker build --build-arg PHP_VERSION=8.4.29 -t php-fpm-base .
 ```
 
 ## Publishing

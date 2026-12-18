@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-ARG PHP_VERSION=8.4.28
+ARG PHP_VERSION=8.4.29
 
 FROM php:${PHP_VERSION}-fpm AS ext-builder
 
